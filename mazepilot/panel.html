@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mazepilot · live decisions</title>
+<style>
+  :root {
+    --bg: #f4f3ef; --panel: #ffffff; --ink: #1d1d1b; --muted: #74736d; --line: #e2e0d8;
+    --accent: #2f5fd0; --accent-soft: #dfe7fa; --goal: #1f9d4c; --warn: #c2410c; --wall: #3a3a36;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+           padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+  header .meta { color: var(--muted); font-size: 13px; }
+  #status { margin-left: auto; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+            background: var(--accent-soft); color: var(--accent); }
+  #status.done { background: #dcf3e4; color: var(--goal); }
+  #status.off { background: #eee; color: var(--muted); }
+  main { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(280px, 1fr); gap: 16px; padding: 16px 20px; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+             margin: 0 0 10px; font-weight: 600; }
+  .decision { display: grid; grid-template-columns: 132px 1fr; gap: 18px; align-items: center; }
+  .rose { position: relative; width: 132px; height: 132px; }
+  .rose .dir { position: absolute; width: 42px; height: 42px; display: grid; place-items: center;
+               border-radius: 8px; font-weight: 700; font-size: 15px; color: var(--muted);
+               background: #f1f0eb; transition: background .15s, color .15s; }
+  .rose .dir.wall { background: repeating-linear-gradient(45deg, #e9e7e0 0 4px, #f6f5f1 4px 8px); color: #b9b7ae; }
+  .rose .dir.chosen { background: var(--accent); color: #fff; }
+  .rose .n { left: 45px; top: 0; } .rose .s { left: 45px; bottom: 0; }
+  .rose .w { left: 0; top: 45px; } .rose .e { right: 0; top: 45px; }
+  .rose .hub { position: absolute; left: 51px; top: 51px; width: 30px; height: 30px; border-radius: 50%;
+               background: var(--ink); color: #fff; font-size: 11px; display: grid; place-items: center; }
+  .bars { display: grid; gap: 7px; }
+  .bar { display: grid; grid-template-columns: 52px 1fr 52px; gap: 8px; align-items: center; font-size: 14px; }
+  .bar .track { height: 14px; background: #f1f0eb; border-radius: 4px; overflow: hidden; }
+  .bar .fill { height: 100%; width: 0; background: #b9c6e8; transition: width .25s ease-out; }
+  .bar.chosen .fill { background: var(--accent); }
+  .bar.chosen .name { font-weight: 700; }
+  .bar .p { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .bar.chosen .p { color: var(--ink); font-weight: 600; }
+  .bar.wall .name, .bar.wall .p { color: #b9b7ae; }
+  .facts { margin-top: 12px; display: flex; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+  .facts b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  #prompt { font: 13.5px/1.55 ui-monospace, "JetBrains Mono", Menlo, monospace; background: #faf9f6;
+            border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0; white-space: pre-wrap; }
+  #prompt .ans { background: var(--accent); color: #fff; border-radius: 4px; padding: 0 4px; }
+  canvas { width: 100%; height: auto; display: block; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  ol#history { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto;
+               font-size: 13px; font-variant-numeric: tabular-nums; }
+  ol#history li { display: grid; grid-template-columns: 34px 62px 64px 1fr; gap: 8px; padding: 4px 2px;
+                  border-bottom: 1px solid #f0efe9; }
+  ol#history li .n { color: var(--muted); }
+  ol#history li.refused { color: var(--warn); }
+  .right { display: grid; gap: 16px; align-content: start; }
+  .left { display: grid; gap: 16px; align-content: start; }
+  #summary { display: none; }
+  #summary.show { display: block; border-color: #bfe6cd; background: #f3fbf6; }
+</style>
+</head>
+<body>
+<header>
+  <h1>mazepilot · live decisions</h1>
+  <span class="meta" id="meta">waiting for the flight…</span>
+  <span id="status" class="off">idle</span>
+</header>
+<main>
+  <section class="left">
+    <div class="card">
+      <h2>Decision <span id="stepno"></span></h2>
+      <div class="decision">
+        <div class="rose">
+          <div class="dir n" data-d="north">N</div>
+          <div class="dir e" data-d="east">E</div>
+          <div class="dir s" data-d="south">S</div>
+          <div class="dir w" data-d="west">W</div>
+          <div class="hub">X3</div>
+        </div>
+        <div class="bars" id="bars"></div>
+      </div>
+      <div class="facts">
+        <span>model time <b id="think">–</b></span>
+        <span>cell <b id="cell">–</b></span>
+        <span>goal <b id="goal">–</b></span>
+        <span>moves <b id="moves">0</b></span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>What the model reads</h2>
+      <p id="prompt">–</p>
+    </div>
+    <div class="card" id="summary"></div>
+  </section>
+  <section class="right">
+    <div class="card">
+      <h2>Explored so far</h2>
+      <canvas id="map" width="560" height="560"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--accent)"></i>drone</span>
+        <span><i style="background:var(--goal)"></i>goal</span>
+        <span><i style="background:#dfe7fa"></i>visited</span>
+        <span><i style="background:var(--wall)"></i>wall seen by LiDAR</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>History</h2>
+      <ol id="history"></ol>
+    </div>
+  </section>
+</main>
+<script>
+const DIRS = ["north", "east", "south", "west"];
+const DELTA = { north: [0, 1], east: [1, 0], south: [0, -1], west: [-1, 0] };
+let maze = null;             // {width, height, start, goal}
+const sensed = new Map();    // "x,y" -> open dirs seen there
+const visited = new Set();
+let path = [];
+let current = null;
+let moves = 0;
+
+const $ = (id) => document.getElementById(id);
+$("bars").innerHTML = DIRS.map(d =>
+  `<div class="bar" data-d="${d}"><span class="name">${d}</span><div class="track"><div class="fill"></div></div><span class="p">–</span></div>`
+).join("");
+
+function setStatus(text, cls) { const s = $("status"); s.textContent = text; s.className = cls || ""; }
+
+function showDecision(e) {
+  $("stepno").textContent = `· step ${e.step}`;
+  const probs = e.probs || Object.fromEntries(DIRS.map(d => [d, d === e.action ? 1 : 0]));
+  for (const d of DIRS) {
+    const wall = !e.sensed.includes(d);
+    const bar = document.querySelector(`.bar[data-d="${d}"]`);
+    bar.classList.toggle("chosen", d === e.action);
+    bar.classList.toggle("wall", wall);
+    bar.querySelector(".fill").style.width = `${(probs[d] * 100).toFixed(1)}%`;
+    bar.querySelector(".p").textContent = wall && probs[d] === 0 ? "wall" : probs[d].toFixed(2);
+    const tile = document.querySelector(`.dir[data-d="${d}"]`);
+    tile.classList.toggle("chosen", d === e.action);
+    tile.classList.toggle("wall", wall);
+  }
+  $("think").textContent = e.probs ? `${e.think_ms.toFixed(0)} ms` : "rule";
+  $("cell").textContent = `(${e.cell[0]}, ${e.cell[1]})`;
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  $("prompt").innerHTML = `${esc(e.prompt)} <span class="ans">${e.action}</span>`;
+  setStatus(`flying ${e.action}…`);
+}
+
+function showResult(e) {
+  moves = e.step;
+  $("moves").textContent = moves;
+  const li = document.createElement("li");
+  const p = e.probs ? e.probs[e.action].toFixed(2) : "rule";
+  li.innerHTML = `<span class="n">${e.step}</span><span>(${e.cell[0]},${e.cell[1]})</span><b>${e.action}</b><span>${e.moved ? "p " + p : e.reason}</span>`;
+  if (!e.moved) li.className = "refused";
+  $("history").prepend(li);
+  if (e.moved) {
+    const [dx, dy] = DELTA[e.action];
+    current = [e.cell[0] + dx, e.cell[1] + dy];
+    path.push(current);
+    visited.add(current.join(","));
+  }
+  draw();
+}
+
+function draw() {
+  const cv = $("map"), g = cv.getContext("2d");
+  if (!maze) return;
+  const pad = 14, W = cv.width - 2 * pad, H = cv.height - 2 * pad;
+  const s = Math.min(W / maze.width, H / maze.height);
+  cv.height = Math.round(maze.height * s + 2 * pad);
+  const ox = pad + (W - maze.width * s) / 2, oy = pad;
+  const X = (x) => ox + x * s, Y = (y) => oy + (maze.height - 1 - y) * s;
+  g.clearRect(0, 0, cv.width, cv.height);
+  // grid
+  g.fillStyle = "#faf9f6"; g.fillRect(ox, oy, maze.width * s, maze.height * s);
+  g.strokeStyle = "#ebe9e2"; g.lineWidth = 1;
+  for (let x = 0; x <= maze.width; x++) { g.beginPath(); g.moveTo(X(x), oy); g.lineTo(X(x), oy + maze.height * s); g.stroke(); }
+  for (let y = 0; y <= maze.height; y++) { g.beginPath(); g.moveTo(ox, oy + y * s); g.lineTo(ox + maze.width * s, oy + y * s); g.stroke(); }
+  // visited cells
+  g.fillStyle = "#dfe7fa";
+  for (const k of visited) { const [x, y] = k.split(",").map(Number); g.fillRect(X(x) + 1, Y(y) + 1, s - 2, s - 2); }
+  // goal
+  const [gx, gy] = maze.goal;
+  g.fillStyle = "#1f9d4c"; g.beginPath(); g.arc(X(gx) + s / 2, Y(gy) + s / 2, s * 0.28, 0, 7); g.fill();
+  // walls seen by LiDAR
+  g.strokeStyle = "#3a3a36"; g.lineWidth = Math.max(3, s * 0.07); g.lineCap = "round";
+  for (const [k, open] of sensed) {
+    const [x, y] = k.split(",").map(Number);
+    const L = X(x), T = Y(y), R = L + s, B = T + s;
+    const seg = { north: [L, T, R, T], south: [L, B, R, B], west: [L, T, L, B], east: [R, T, R, B] };
+    for (const d of DIRS) if (!open.includes(d)) { const [a, b, c, e] = seg[d]; g.beginPath(); g.moveTo(a, b); g.lineTo(c, e); g.stroke(); }
+  }
+  // path
+  if (path.length > 1) {
+    g.strokeStyle = "rgba(47,95,208,.45)"; g.lineWidth = Math.max(2, s * 0.06);
+    g.beginPath(); path.forEach(([x, y], i) => { const px = X(x) + s / 2, py = Y(y) + s / 2; i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke();
+  }
+  // start label + drone
+  const [sx, sy] = maze.start;
+  g.fillStyle = "#74736d"; g.font = `${Math.round(s * 0.26)}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText("start", X(sx) + s / 2, Y(sy) + s * 0.82);
+  if (current) {
+    g.fillStyle = "#2f5fd0"; g.beginPath(); g.arc(X(current[0]) + s / 2, Y(current[1]) + s / 2, s * 0.2, 0, 7); g.fill();
+  }
+}
+
+function handle(e) {
+  if (e.type === "init") {
+    maze = e; sensed.clear(); visited.clear(); path = [e.start]; current = e.start; moves = 0;
+    visited.add(e.start.join(","));
+    $("history").innerHTML = ""; $("summary").className = "card"; $("moves").textContent = "0";
+    $("meta").textContent = `${e.policy_label} · ${e.width}×${e.height} maze · shortest path ${e.optimal} moves`;
+    $("goal").textContent = `(${e.goal[0]}, ${e.goal[1]})`;
+    setStatus("taking off…"); draw();
+  } else if (e.type === "decision") {
+    sensed.set(e.cell.join(","), e.sensed); showDecision(e); draw();
+  } else if (e.type === "result") {
+    showResult(e);
+  } else if (e.type === "arrived") {
+    sensed.set(e.cell.join(","), e.sensed); draw();
+  } else if (e.type === "summary") {
+    const ok = e.reached_goal;
+    setStatus(ok ? "reached the goal" : "stopped", ok ? "done" : "off");
+    const sm = $("summary");
+    sm.className = "card show";
+    sm.innerHTML = `<h2>Result</h2>${ok ? "Reached the goal" : "Did not reach the goal"} in <b>${e.moves}</b> moves
+      (shortest path ${e.optimal}), ${e.refusals} refused, ${e.seconds} s flight.`;
+  }
+}
+
+function connect() {
+  const es = new EventSource("/events");
+  es.onmessage = (m) => handle(JSON.parse(m.data));
+  es.onerror = () => { setStatus("flight not running", "off"); };
+}
+connect();
+</script>
+</body>
+</html>
