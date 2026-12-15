@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import random
 from pathlib import Path
 
 from .maze import Maze, generate, to_sdf_model
@@ -171,22 +172,38 @@ def load_maze(json_path: Path) -> tuple[Maze, float]:
     return maze, float(info["cell_size"])
 
 
+def random_params(seed: int) -> dict:
+    """Size and loop density derived from the seed, so the seed alone reproduces the maze."""
+    rng = random.Random(seed)
+    return {"width": rng.randint(5, 9), "height": rng.randint(5, 9), "loops": round(rng.uniform(0.0, 0.3), 2)}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Generate a maze world for Gazebo")
+    ap.add_argument("--random", action="store_true",
+                    help="new random maze: random seed (unless --seed), size 5-9 x 5-9, loop density 0-0.3")
     ap.add_argument("--width", type=int, default=6)
     ap.add_argument("--height", type=int, default=6)
-    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--loops", type=float, default=0.15)
     ap.add_argument("--start", default="0,0", help="start cell x,y")
     ap.add_argument("--goal", default=None, help="goal cell x,y (default: far corner)")
     ap.add_argument("--out", type=Path, default=ROOT / "worlds" / "generated" / "maze.sdf")
     a = ap.parse_args()
+    if a.random:
+        # 100000-999999: outside the train (0-2999), validation (50000-) and test (90000-) seeds
+        seed = a.seed if a.seed is not None else random.SystemRandom().randint(100_000, 999_999)
+        p = random_params(seed)
+        width, height, loops = p["width"], p["height"], p["loops"]
+    else:
+        seed = a.seed if a.seed is not None else 0
+        width, height, loops = a.width, a.height, a.loops
     cell = lambda t: tuple(int(v) for v in t.split(","))
-    maze = generate(a.width, a.height, a.seed, a.loops, cell(a.start), cell(a.goal) if a.goal else None)
-    write_world(maze, a.out, meta={"seed": a.seed, "loops": a.loops})
+    maze = generate(width, height, seed, loops, cell(a.start), cell(a.goal) if a.goal else None)
+    write_world(maze, a.out, meta={"seed": seed, "loops": loops})
     print(maze.ascii())
+    print(f"maze {width}x{height}, seed {seed}, loops {loops}, start {maze.start}, goal {maze.goal}")
     print(f"wrote {a.out}")
-    print(f"run: GZ_SIM_RESOURCE_PATH={MODELS} gz sim -r {a.out}")
 
 
 if __name__ == "__main__":

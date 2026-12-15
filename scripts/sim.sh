@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
-# Start Gazebo with the generated maze world (GUI + server).
-#   scripts/sim.sh                       -> worlds/generated/maze.sdf
-#   scripts/sim.sh path/to/world.sdf
+# Start Gazebo with a maze world (GUI + server).
+#   scripts/sim.sh                       -> new random maze every run, written to worlds/generated/maze.sdf
+#   SEED=123456 scripts/sim.sh           -> the random maze with that seed again
+#   scripts/sim.sh path/to/world.sdf     -> a fixed world
 #   HEADLESS=1 scripts/sim.sh            -> server only (still needs a display for the LiDAR)
+# scripts/fly.sh with no argument flies worlds/generated/maze.json, i.e. the latest random maze.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WORLD="${1:-$ROOT/worlds/generated/maze.sdf}"
+if [[ $# -ge 1 ]]; then
+  WORLD="$1"
+else
+  WORLD="$ROOT/worlds/generated/maze.sdf"
+  (cd "$ROOT" && .venv/bin/python -m mazepilot.world --random ${SEED:+--seed "$SEED"} --out "$WORLD")
+fi
 # Without this, gz-transport discovery picks a non-loopback interface (wlan0,
 # tailscale, docker bridges) and the GUI, server and Python never find each other.
 export GZ_IP="${GZ_IP:-127.0.0.1}"

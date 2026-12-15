@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fly the maze that scripts/sim.sh is showing, with the live decision panel.
-#   scripts/fly.sh                                   brain on worlds/generated/maze.json
+#   scripts/fly.sh                                   brain on worlds/generated/maze.json (the latest maze from scripts/sim.sh)
 #   scripts/fly.sh worlds/generated/test_a.json      another maze (must match the running world)
 #   POLICY=expert scripts/fly.sh                     rule-based expert instead of the model
 # Open http://127.0.0.1:8770/ next to the Gazebo window.
