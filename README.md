@@ -70,15 +70,21 @@ between two cells. Retraining with random start/goal corners would fix this.
 ## Demo: Gazebo and live decisions side by side
 
 ```bash
-scripts/sim.sh        # terminal 1: Gazebo with a new random maze
-scripts/fly.sh        # terminal 2: the flight
+scripts/run.sh
 ```
 
-Every `scripts/sim.sh` run without arguments generates a new maze: a random seed
+One command: it generates the maze, starts Gazebo (output in `runs/gazebo.log`),
+waits for the drone's LiDAR, flies with the model and opens the decision panel in
+the browser. After landing the panel stays up; Ctrl-C ends the flight and closes
+Gazebo. `SEED=<seed>`, `POLICY=expert` and `NO_BROWSER=1` work as variables, and
+`scripts/run.sh worlds/generated/test_a.sdf` runs a fixed world.
+The parts can still be started separately (`scripts/sim.sh`, then `scripts/fly.sh`).
+
+Every `scripts/run.sh` (or `scripts/sim.sh`) run without arguments generates a new maze: a random seed
 (100000-999999, outside the training, validation and test seeds), size 5-9 x 5-9
 and loop density 0-0.3, all derived from the seed. Start is the south-west
 corner, goal the north-east corner, the setup the model was trained on. The seed
-is printed; `SEED=<seed> scripts/sim.sh` builds the same maze again. The world
+is printed; `SEED=<seed> scripts/run.sh` builds the same maze again. The world
 is written to `worlds/generated/maze.sdf` / `.json`, which `scripts/fly.sh` flies
 by default. On 30 such mazes (grid check) the model solved 30/30 at 1.26x the
 shortest path.
@@ -88,8 +94,7 @@ A fixed world instead:
 ```bash
 # test maze A: 8x7, seed 424242, loop density 0.3 (none of these were in training)
 python -m mazepilot.world --width 8 --height 7 --seed 424242 --loops 0.3 --out worlds/generated/test_a.sdf
-scripts/sim.sh worlds/generated/test_a.sdf
-scripts/fly.sh worlds/generated/test_a.json
+scripts/run.sh worlds/generated/test_a.sdf
 ```
 
 Open http://127.0.0.1:8770/ next to the Gazebo window. For every move the panel
