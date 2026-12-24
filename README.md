@@ -23,6 +23,17 @@ LiDAR (gpu_lidar, 360 samples)
 `flight.py` runs this loop. The module, class and sequence diagrams are in
 [docs/architecture.md](docs/architecture.md).
 
+## Team and roles
+
+Our group built four projects for this course and split them between us:
+
+| Project | Built by |
+|---|---|
+| **Maze drone (this repository)** | Alparslan Tuğra Şahin |
+| [Wrestling robot in Webots](https://github.com/tugra8005/webots-wrestling-bulldozer) | Alparslan Tuğra Şahin |
+| LED that blinks when you say a number out loud | Abdülbaki Bayır and Seyyid Abdulbaki Bozkurt |
+| NDN mesh network | Abdülbaki Bayır and Seyyid Abdulbaki Bozkurt |
+
 ## The decision model experiment
 
 **Question:** can a tiny language model that was trained only to write children's
