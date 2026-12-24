@@ -17,39 +17,127 @@ LiDAR (gpu_lidar, 360 samples)
    -> TinyStories-8M: 4 action-token logits -> softmax                   brain.py
    -> safety layer: refuse a move into a wall LiDAR can see              control.py
    -> cell-to-cell flight (P-controller on Gazebo velocity control)      control.py
-   -> live decision panel in the browser                                 panel.py, panel.html
+   -> live decision panel in the browser                                 observers.py, panel.py, panel.html
 ```
 
-## What the model learned
+`flight.py` runs this loop. The module, class and sequence diagrams are in
+[docs/architecture.md](docs/architecture.md).
 
-The training labels come from a fixed rule (`expert_policy` in `explorer.py`):
-take the unexplored opening that points closest to the goal; if there is none,
-go back the way you came. That is depth-first search with backtracking, the
-Ariadne's-thread method, with a goal-direction preference. The prompt states
-everything the rule needs, so the model learns to reproduce the rule exactly
-and its probabilities are effectively one-hot.
+## Team and roles
 
-Training data: 49,695 unique states from 3,000 grid mazes (sizes 4-10, loop
-density 0 / 0.1 / 0.2). The episodes follow the expert but take a random open
-direction 20% of the time, and every visited state is labelled with the
-expert's choice. 2 epochs on CPU, about 32 minutes.
+Our group has four projects for this course and split them between us:
 
-Results on 200 grid mazes with seeds never used in training (`runs/brain_eval.json`):
+| Project | Who | Where |
+|---|---|---|
+| **Maze drone** | Alparslan Tuğra Şahin | this repository |
+| Wrestling robot in Webots | Alparslan Tuğra Şahin | [webots-wrestling-bulldozer](https://github.com/tugra8005/webots-wrestling-bulldozer) |
+| LED that blinks when you say a number out loud | Abdülbaki Bayır and Seyyid Abdulbaki Bozkurt | embedded hardware, still to be built by hand; no repository yet |
+| NDN mesh network | Abdülbaki Bayır and Seyyid Abdulbaki Bozkurt | embedded hardware, still to be built by hand; no repository yet |
+
+## The decision model experiment
+
+**Question:** can a tiny language model that was trained only to write children's
+stories become the drone's decision maker, if it answers a typed question instead of
+writing text?
+
+### How it works
+
+1. **Typed question.** Code turns what the drone senses into a short English prompt.
+   The question always has the same four possible answers: north, east, south, west.
+2. **Typed answer.** The model runs once over the prompt. Only the scores of the four
+   direction words as the next token are read, and softmax turns them into
+   probabilities. No text is generated, so there is nothing to parse and every answer
+   is valid.
+3. **Fine-tuning.** All 19.7M weights are trained with cross-entropy on those four
+   scores. The labels come from an expert rule (`expert_policy` in `policies.py`): take
+   the unexplored opening that points closest to the goal; if there is none, go back
+   the way you came. That is depth-first search with backtracking.
+
+A real example (maze seed 140496, second move):
+
+> A small drone is in a maze. The goal is 5 steps east and 1 step south. To the north
+> the path is new. To the east there is a wall. To the south is the way back. To the
+> west there is a wall. The drone has been here 1 time. The drone flies
+
+Answer: **north 1.00**, east 0.00, south 0.00, west 0.00.
+
+| Who does what | |
+|---|---|
+| **Language model** | Chooses every move from the text prompt |
+| **Code** | Reads the LiDAR, remembers visited cells, writes the prompt, refuses moves into walls, flies the drone |
+
+### Training data
+
+243,544 different states from 6,000 generated mazes (sizes 4-10, loop density 0 / 0.1 /
+0.2). Half of the mazes start and end in two random corners, the other half in any two
+cells. The drone follows the expert but takes a random open direction 20% of the time,
+so the data also covers unusual positions. Every state is labelled with the expert's
+choice.
+
+Training, validation and test mazes use separate seeds. On top of that, a fixed tenth
+of all prompts is kept out of training and scored separately.
+
+Training ran in two rounds: from TinyStories-8M to v0.1 on 49,695 states with the goal
+to the north-east, then from v0.1 to v0.2 on the data above.
+
+### Result 1: the typed answer alone is not enough, fine-tuning makes the difference
+
+The same 200 test mazes and the same way of reading the answer, before and after
+training. "Walls hidden" means that directions with a wall are removed from the
+choices.
+
+| Model | Walls hidden | Walls not hidden |
+|---|---|---|
+| TinyStories-8M before fine-tuning | 1/200 solved | 0/200 solved |
+| Fine-tuned | 200/200 solved | 200/200 solved, no wall hits |
+
+Before fine-tuning the model picked a wall in 51% of single decisions and agreed with
+the expert in 22%. After fine-tuning it avoids walls from the text alone. (The first
+row was measured in the first training round, the second row is in
+`results/brain_eval.json` under `closed_loop_sw_ne`.)
+
+### Result 2: it solves every kind of test maze
+
+Grid mazes with seeds kept out of training, 200 per row, 1,400 in total
+(`results/stress.json`):
+
+| Start and goal | Solved |
+|---|---|
+| Two random corners | 200/200 |
+| Any two cells | 200/200 |
+| North-east to south-west | 200/200 |
+| South-west to north-east, more loops than in training | 200/200 |
+| Mazes `scripts/run.sh` generates (random corners) | 200/200 |
+| 14x14, south-west to north-east | 200/200 |
+| 14x14, two random corners | 200/200 |
+
+### Result 3: compared with other decision makers
+
+200 mazes with random start and goal (`results/brain_eval.json`):
 
 | Decision maker | Solved | Moves vs. shortest path |
 |---|---|---|
-| Fine-tuned TinyStories-8M | 200/200 | 1.23x |
-| Expert rule | 200/200 | 1.23x |
-| Wall follower | 200/200 | 1.73x |
-| Random open direction | 62/200 | 7.2x |
-| TinyStories-8M before fine-tuning | 1/200 | 8.7x |
+| Fine-tuned TinyStories-8M | 200/200 | 1.30x |
+| Expert rule | 200/200 | 1.30x |
+| Wall follower | 185/200 | 2.05x |
+| Lookup table of the training data | 118/200 | 3.01x |
+| Random open direction | 91/200 | 7.30x |
 
-Fine-tuned decisions take about 15-30 ms on CPU.
+The lookup table returns the trained answer if the exact prompt was in the training
+data, and a random open side otherwise. It shows what memorising alone would achieve.
 
-**Known limitation:** every training maze starts in the south-west corner with
-the goal in the north-east, so the model has never seen a goal to the west or
-south. On such a maze (test B below) it gets stuck flying back and forth
-between two cells. Retraining with random start/goal corners would fix this.
+### What the experiment shows
+
+- **The decisions are learned, not hard-coded.** The same model with the same
+  interface goes from 1 to 200 solved mazes through fine-tuning.
+- **It generalises.** It agrees with the expert on 99.97% of the 2,871 validation
+  prompts kept out of training, and solves 100% of the mazes where the lookup table
+  solves 59%. In 14x14 mazes the goal can be 13 cells away on each axis, in training at
+  most 9, and it solves all of them.
+- **It is fast enough to fly with.** A decision takes about 8 ms on a 4-core server
+  CPU, without a GPU.
+
+To repeat it, see "Setup" and "Other commands".
 
 ## Setup
 
@@ -60,10 +148,14 @@ between two cells. Retraining with random start/goal corners would fix this.
 - The trained model is attached to the GitHub release, not stored in git:
 
   ```bash
-  gh release download v0.1 -p brain-8m.zip && unzip brain-8m.zip -d checkpoints/
+  gh release download v0.2 -p brain-8m.zip && unzip brain-8m.zip -d checkpoints/
   ```
 
-  Or retrain it: `python -m mazepilot.train_brain` (also downloads TinyStories-8M).
+  Or retrain it: `python -m mazepilot.train_brain` starts from TinyStories-8M
+  (downloaded). The released v0.2 model was continued from v0.1, one epoch,
+  52 minutes on 4 CPU cores:
+  `python -m mazepilot.train_brain --init checkpoints/brain-8m-v0.1 --epochs 1 --lr 3e-4`
+  (with the v0.1 release unpacked and renamed to that folder).
 - The X3 drone (Open Robotics, CC BY 4.0) is in `models/x3/` with a LiDAR
   added; see `models/x3/ATTRIBUTION.md`.
 
@@ -81,13 +173,11 @@ Gazebo. `SEED=<seed>`, `POLICY=expert` and `NO_BROWSER=1` work as variables, and
 The parts can still be started separately (`scripts/sim.sh`, then `scripts/fly.sh`).
 
 Every `scripts/run.sh` (or `scripts/sim.sh`) run without arguments generates a new maze: a random seed
-(100000-999999, outside the training, validation and test seeds), size 5-9 x 5-9
-and loop density 0-0.3, all derived from the seed. Start is the south-west
-corner, goal the north-east corner, the setup the model was trained on. The seed
-is printed; `SEED=<seed> scripts/run.sh` builds the same maze again. The world
-is written to `worlds/generated/maze.sdf` / `.json`, which `scripts/fly.sh` flies
-by default. On 30 such mazes (grid check) the model solved 30/30 at 1.26x the
-shortest path.
+(100000-999999, outside the training, validation and test seeds), size 5-9 x 5-9,
+loop density 0-0.3, and start and goal in two random corners, all derived from the
+seed. The seed is printed; `SEED=<seed> scripts/run.sh` builds the same maze again
+(seeds from before v0.2 give a different maze now). The world is written to
+`worlds/generated/maze.sdf` / `.json`, which `scripts/fly.sh` flies by default.
 
 A fixed world instead:
 
@@ -104,7 +194,7 @@ replays earlier events, so it can be opened mid-flight. `POLICY=expert
 scripts/fly.sh ...` flies the rule instead of the model. Each flight is logged to
 `runs/<time>-<policy>.jsonl`.
 
-Test B (start north-east, goal south-west, the failure case above):
+Test maze B (start north-east, goal south-west):
 
 ```bash
 python -m mazepilot.world --width 7 --height 7 --seed 31337 --loops 0.15 --start 6,6 --goal 0,0 --out worlds/generated/test_b.sdf
@@ -113,9 +203,9 @@ python -m mazepilot.world --width 7 --height 7 --seed 31337 --loops 0.15 --start
 ## Other commands
 
 ```bash
-python -m mazepilot.train_brain               # train + evaluate (writes checkpoints/brain-8m, runs/brain_eval.json)
-python -m mazepilot.train_brain --eval-only
-python -m mazepilot.stress                    # unseen loop density, 14x14, moved start/goal
+python -m mazepilot.train_brain               # train + evaluate (writes checkpoints/brain-8m, results/brain_eval.json)
+python -m mazepilot.train_brain --eval-only --skip-base   # without the untrained model
+python -m mazepilot.stress                    # unseen loop density, 14x14, other starts/goals (writes results/stress.json)
 python -m pytest
 ```
 

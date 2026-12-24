@@ -1,4 +1,4 @@
-"""Grid maze: generation, neighbour queries and Gazebo SDF export.
+"""Grid maze: generation and neighbour queries. Knows nothing about Gazebo (see sdf.py).
 
 Coordinates: cell (x, y), x grows east, y grows north. In the Gazebo world a
 cell's centre is at ((x + 0.5) * cell_size, (y + 0.5) * cell_size).
@@ -88,10 +88,10 @@ class Maze:
 
 def generate(width: int, height: int, seed: int, loops: float = 0.0,
              start: Cell = (0, 0), goal: Cell | None = None) -> Maze:
-    """Recursive backtracker (perfect maze). `loops` > 0 knocks out extra walls to add cycles.
+    """Recursive backtracker (perfect maze), carved from `start`.
 
-    Start and goal only choose which cells are marked; the carving is seeded the same way.
-    Default: start south-west corner, goal north-east corner (the training distribution).
+    `loops` > 0 knocks out extra walls to add cycles.
+    Default: start south-west corner, goal north-east corner.
     """
     rng = random.Random(seed)
     maze = Maze(width, height, start, goal if goal is not None else (width - 1, height - 1))
@@ -120,69 +120,13 @@ def generate(width: int, height: int, seed: int, loops: float = 0.0,
     return maze
 
 
-# ---------------------------------------------------------------- SDF export
-
-def _wall_segments(maze: Maze) -> list[tuple[float, float, float, float]]:
-    """Wall segments as (x0, y0, x1, y1) in cell units, merged along straight runs."""
-    horiz: list[tuple[int, int, int]] = []  # (y_line, x_from, x_to)
-    vert: list[tuple[int, int, int]] = []   # (x_line, y_from, y_to)
-    for y_line in range(maze.height + 1):
-        run = None
-        for x in range(maze.width + 1):
-            closed = False
-            if x < maze.width:
-                below, above = (x, y_line - 1), (x, y_line)
-                closed = not (maze.inside(below) and maze.is_open(below, "north"))
-                if not maze.inside(below) and not maze.inside(above):
-                    closed = False
-            if closed and run is None:
-                run = x
-            elif not closed and run is not None:
-                horiz.append((y_line, run, x))
-                run = None
-    for x_line in range(maze.width + 1):
-        run = None
-        for y in range(maze.height + 1):
-            closed = False
-            if y < maze.height:
-                left = (x_line - 1, y)
-                closed = not (maze.inside(left) and maze.is_open(left, "east"))
-            if closed and run is None:
-                run = y
-            elif not closed and run is not None:
-                vert.append((x_line, run, y))
-                run = None
-    segs = [(float(a), float(yl), float(b), float(yl)) for yl, a, b in horiz]
-    segs += [(float(xl), float(a), float(xl), float(b)) for xl, a, b in vert]
-    return segs
+def random_corners(rng: random.Random, width: int, height: int) -> tuple[Cell, Cell]:
+    """Two different corners as (start, goal)."""
+    start, goal = rng.sample([(0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)], 2)
+    return start, goal
 
 
-def to_sdf_model(maze: Maze, cell_size: float = 2.0, wall_height: float = 2.5, thickness: float = 0.12) -> str:
-    links = []
-    for i, (x0, y0, x1, y1) in enumerate(_wall_segments(maze)):
-        cx, cy = (x0 + x1) / 2 * cell_size, (y0 + y1) / 2 * cell_size
-        if y0 == y1:
-            sx, sy = (x1 - x0) * cell_size + thickness, thickness
-        else:
-            sx, sy = thickness, (y1 - y0) * cell_size + thickness
-        geom = f"<geometry><box><size>{sx:.3f} {sy:.3f} {wall_height}</size></box></geometry>"
-        links.append(
-            f"""      <link name="wall_{i}">
-        <pose>{cx:.3f} {cy:.3f} {wall_height / 2} 0 0 0</pose>
-        <collision name="c">{geom}</collision>
-        <visual name="v">{geom}
-          <material><ambient>0.55 0.52 0.48 1</ambient><diffuse>0.7 0.66 0.6 1</diffuse></material>
-        </visual>
-      </link>"""
-        )
-    gx, gy = ((maze.goal[0] + 0.5) * cell_size, (maze.goal[1] + 0.5) * cell_size)
-    links.append(
-        f"""      <link name="goal_marker">
-        <pose>{gx:.3f} {gy:.3f} 0.01 0 0 0</pose>
-        <visual name="v">
-          <geometry><cylinder><radius>{cell_size * 0.35:.3f}</radius><length>0.02</length></cylinder></geometry>
-          <material><ambient>0.1 0.8 0.2 1</ambient><diffuse>0.1 0.8 0.2 1</diffuse><emissive>0.05 0.4 0.1 1</emissive></material>
-        </visual>
-      </link>"""
-    )
-    return '    <model name="maze">\n      <static>true</static>\n' + "\n".join(links) + "\n    </model>"
+def random_cells(rng: random.Random, width: int, height: int) -> tuple[Cell, Cell]:
+    """Any two different cells as (start, goal)."""
+    start, goal = rng.sample([(x, y) for x in range(width) for y in range(height)], 2)
+    return start, goal

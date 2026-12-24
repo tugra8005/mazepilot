@@ -1,4 +1,4 @@
-"""What the drone knows while exploring, plus the baseline policies.
+"""What the drone knows while exploring, kept as a memory of visited cells.
 
 The decision maker (expert, wall-follower or LLM) only ever sees an
 `Observation`: which compass directions are open at the current cell, whether
@@ -9,9 +9,8 @@ goal is relative to the drone. It never sees the full maze.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable, Protocol
 
-from .maze import DIRS, OPPOSITE, Cell, Maze, step
+from .maze import DIRS, Cell, step
 
 ACTIONS = tuple(DIRS)  # ("north", "east", "south", "west")
 
@@ -68,80 +67,3 @@ class Explorer:
         self.visits[nxt] = self.visits.get(nxt, 0) + 1
         self.cell = nxt
         self.heading = direction
-
-
-# ---------------------------------------------------------------- policies
-
-class Policy(Protocol):
-    def __call__(self, obs: Observation) -> str: ...
-
-
-def _goal_distance_after(obs: Observation, d: str) -> int:
-    dx, dy = DIRS[d]
-    return abs(obs.goal_dx - dx) + abs(obs.goal_dy - dy)
-
-
-def expert_policy(obs: Observation) -> str:
-    """Greedy DFS: nearest-to-goal unexplored exit, otherwise backtrack."""
-    if obs.unexplored:
-        return min(obs.unexplored, key=lambda d: (_goal_distance_after(obs, d), ACTIONS.index(d)))
-    if obs.way_back is not None:
-        return obs.way_back
-    return obs.open[0]  # start cell fully explored: nothing left, any move
-
-
-_RIGHT = {"north": "east", "east": "south", "south": "west", "west": "north"}
-_LEFT = {v: k for k, v in _RIGHT.items()}
-
-
-def wall_follower_policy(obs: Observation) -> str:
-    """Right-hand rule relative to the last heading."""
-    heading = obs.heading or "north"
-    for d in (_RIGHT[heading], heading, _LEFT[heading], OPPOSITE[heading]):
-        if d in obs.open:
-            return d
-    return heading
-
-
-# ---------------------------------------------------------------- grid episodes
-
-@dataclass
-class EpisodeResult:
-    success: bool
-    steps: int
-    optimal: int
-    wall_hits: int
-    path: list[Cell]
-
-
-def run_grid_episode(
-    maze: Maze,
-    policy: Callable[[Observation], str],
-    max_steps: int | None = None,
-    on_step: Callable[[Observation, str], None] | None = None,
-) -> EpisodeResult:
-    max_steps = max_steps or 4 * maze.width * maze.height
-    ex = Explorer(goal=maze.goal, cell=maze.start)
-    path = [ex.cell]
-    hits = 0
-    steps = 0
-    while steps < max_steps:
-        obs = ex.observe(maze.open_dirs(ex.cell))
-        if obs.at_goal:
-            break
-        action = policy(obs)
-        if on_step:
-            on_step(obs, action)
-        steps += 1
-        if action not in obs.open:
-            hits += 1  # the safety layer refuses; drone stays put
-            continue
-        ex.moved(action)
-        path.append(ex.cell)
-    return EpisodeResult(
-        success=ex.cell == maze.goal,
-        steps=steps,
-        optimal=len(maze.shortest_path()) - 1,
-        wall_hits=hits,
-        path=path,
-    )

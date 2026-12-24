@@ -1,0 +1,171 @@
+{
+ "mazes_per_condition": 200,
+ "unseen_seeds_loops_0.3": {
+  "brain_masked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.358,
+   "wall_hits_per_episode": 0,
+   "agreement_with_expert": 1.0,
+   "decisions": 3714
+  },
+  "brain_unmasked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.358,
+   "wall_hits_per_episode": 0,
+   "agreement_with_expert": 1.0,
+   "decisions": 3714
+  },
+  "expert": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.358
+  },
+  "wall_follower": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.566
+  }
+ },
+ "goal_sw_start_ne": {
+  "brain_masked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.434,
+   "wall_hits_per_episode": 0,
+   "agreement_with_expert": 1.0,
+   "decisions": 4478
+  },
+  "brain_unmasked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.434,
+   "wall_hits_per_episode": 0,
+   "agreement_with_expert": 1.0,
+   "decisions": 4478
+  },
+  "expert": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.434
+  },
+  "wall_follower": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.822
+  }
+ },
+ "random_corners": {
+  "brain_masked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.325,
+   "wall_hits_per_episode": 0,
+   "agreement_with_expert": 1.0,
+   "decisions": 3677
+  },
+  "brain_unmasked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.325,
+   "wall_hits_per_episode": 0,
+   "agreement_with_expert": 1.0,
+   "decisions": 3677
+  },
+  "expert": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.325
+  },
+  "wall_follower": {
+   "success_rate": 0.98,
+   "moves_over_optimal": 2.12
+  }
+ },
+ "random_cells": {
+  "brain_masked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.837,
+   "wall_hits_per_episode": 0,
+   "agreement_with_expert": 0.9972,
+   "decisions": 3239
+  },
+  "brain_unmasked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.837,
+   "wall_hits_per_episode": 0,
+   "agreement_with_expert": 0.9972,
+   "decisions": 3239
+  },
+  "expert": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.512
+  },
+  "wall_follower": {
+   "success_rate": 0.745,
+   "moves_over_optimal": 2.292
+  }
+ },
+ "demo_mazes": {
+  "brain_masked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.321,
+   "wall_hits_per_episode": 0,
+   "agreement_with_expert": 0.9997,
+   "decisions": 3945
+  },
+  "brain_unmasked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.321,
+   "wall_hits_per_episode": 0,
+   "agreement_with_expert": 0.9997,
+   "decisions": 3945
+  },
+  "expert": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.315
+  },
+  "wall_follower": {
+   "success_rate": 0.96,
+   "moves_over_optimal": 2.029
+  }
+ },
+ "big_14x14": {
+  "brain_masked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 2.165,
+   "wall_hits_per_episode": 0,
+   "agreement_with_expert": 1.0,
+   "decisions": 14236
+  },
+  "brain_unmasked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 2.165,
+   "wall_hits_per_episode": 0,
+   "agreement_with_expert": 1.0,
+   "decisions": 14236
+  },
+  "expert": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 2.165
+  },
+  "wall_follower": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 2.031
+  }
+ },
+ "big_14x14_random_corners": {
+  "brain_masked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 2.263,
+   "wall_hits_per_episode": 0,
+   "agreement_with_expert": 1.0,
+   "decisions": 13079
+  },
+  "brain_unmasked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 2.263,
+   "wall_hits_per_episode": 0,
+   "agreement_with_expert": 1.0,
+   "decisions": 13079
+  },
+  "expert": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 2.263
+  },
+  "wall_follower": {
+   "success_rate": 0.93,
+   "moves_over_optimal": 2.5
+  }
+ }
+}

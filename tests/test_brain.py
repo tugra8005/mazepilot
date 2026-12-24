@@ -1,7 +1,8 @@
 import pytest
 
-from mazepilot.explorer import Explorer, expert_policy
+from mazepilot.explorer import Explorer
 from mazepilot.maze import generate
+from mazepilot.policies import expert_policy
 from mazepilot.prompt import render
 
 
@@ -39,7 +40,8 @@ def base_brain():
 
 def test_probabilities_are_typed_and_masked(base_brain):
     obs = _obs_after(["east"])
-    action, probs = base_brain.decide(obs)
+    decision = base_brain.decide(obs)
+    action, probs = decision.action, decision.probs
     assert set(probs) == {"north", "east", "south", "west"}
     assert abs(sum(probs.values()) - 1) < 1e-3
     for d in probs:
