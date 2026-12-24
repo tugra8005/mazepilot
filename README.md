@@ -25,14 +25,14 @@ LiDAR (gpu_lidar, 360 samples)
 
 ## Team and roles
 
-Our group built four projects for this course and split them between us:
+Our group has four projects for this course and split them between us:
 
-| Project | Built by |
-|---|---|
-| **Maze drone (this repository)** | Alparslan Tuğra Şahin |
-| [Wrestling robot in Webots](https://github.com/tugra8005/webots-wrestling-bulldozer) | Alparslan Tuğra Şahin |
-| LED that blinks when you say a number out loud | Abdülbaki Bayır and Seyyid Abdulbaki Bozkurt |
-| NDN mesh network | Abdülbaki Bayır and Seyyid Abdulbaki Bozkurt |
+| Project | Who | Where |
+|---|---|---|
+| **Maze drone** | Alparslan Tuğra Şahin | this repository |
+| Wrestling robot in Webots | Alparslan Tuğra Şahin | [webots-wrestling-bulldozer](https://github.com/tugra8005/webots-wrestling-bulldozer) |
+| LED that blinks when you say a number out loud | Abdülbaki Bayır and Seyyid Abdulbaki Bozkurt | embedded hardware, still to be built by hand; no repository yet |
+| NDN mesh network | Abdülbaki Bayır and Seyyid Abdulbaki Bozkurt | embedded hardware, still to be built by hand; no repository yet |
 
 ## The decision model experiment
 
