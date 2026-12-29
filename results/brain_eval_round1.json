@@ -1,0 +1,84 @@
+{
+ "test_mazes": "seeds 90000-90199",
+ "val_states": 22583,
+ "tinystories_finetuned": {
+  "decisions": {
+   "unmasked": {
+    "accuracy": 1.0,
+    "wall_choice_rate": 0.0,
+    "mean_conf_when_right": 1.0,
+    "mean_conf_when_wrong": null,
+    "n": 22583
+   },
+   "masked": {
+    "accuracy": 1.0,
+    "wall_choice_rate": 0.0,
+    "mean_conf_when_right": 1.0,
+    "mean_conf_when_wrong": null,
+    "n": 22583
+   }
+  },
+  "closed_loop_masked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.233,
+   "wall_hits_per_episode": 0,
+   "episodes": 200
+  },
+  "closed_loop_unmasked": {
+   "success_rate": 1.0,
+   "moves_over_optimal": 1.233,
+   "wall_hits_per_episode": 0,
+   "episodes": 200
+  }
+ },
+ "tinystories_base_zero_shot": {
+  "decisions": {
+   "unmasked": {
+    "accuracy": 0.2212,
+    "wall_choice_rate": 0.514,
+    "mean_conf_when_right": 0.552,
+    "mean_conf_when_wrong": 0.553,
+    "n": 22583
+   },
+   "masked": {
+    "accuracy": 0.5675,
+    "wall_choice_rate": 0.0,
+    "mean_conf_when_right": 0.875,
+    "mean_conf_when_wrong": 0.773,
+    "n": 22583
+   }
+  },
+  "closed_loop_masked": {
+   "success_rate": 0.005,
+   "moves_over_optimal": 8.714,
+   "wall_hits_per_episode": 0,
+   "episodes": 200
+  },
+  "closed_loop_unmasked": {
+   "success_rate": 0.0,
+   "moves_over_optimal": null,
+   "wall_hits_per_episode": 203.82,
+   "episodes": 200
+  }
+ },
+ "expert": {
+  "success_rate": 1.0,
+  "moves_over_optimal": 1.233,
+  "wall_hits_per_episode": 0,
+  "episodes": 200
+ },
+ "wall_follower": {
+  "success_rate": 1.0,
+  "moves_over_optimal": 1.733,
+  "wall_hits_per_episode": 0,
+  "episodes": 200
+ },
+ "random_open": {
+  "success_rate": 0.31,
+  "moves_over_optimal": 7.155,
+  "wall_hits_per_episode": 0,
+  "episodes": 200
+ },
+ "latency_ms_per_decision_cpu": 29.44,
+ "eval_seconds": 1757
+}

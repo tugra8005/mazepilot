@@ -92,9 +92,9 @@ choices.
 | Fine-tuned | 200/200 solved | 200/200 solved, no wall hits |
 
 Before fine-tuning the model picked a wall in 51% of single decisions and agreed with
-the expert in 22%. After fine-tuning it avoids walls from the text alone. (The first
-row was measured in the first training round, the second row is in
-`results/brain_eval.json` under `closed_loop_sw_ne`.)
+the expert in 22%. After fine-tuning it avoids walls from the text alone. (First
+row: `tinystories_base_zero_shot` in `results/brain_eval_round1.json`, measured in the
+first training round. Second row: `closed_loop_sw_ne` in `results/brain_eval.json`.)
 
 ### Result 2: it solves every kind of test maze
 
@@ -125,6 +125,13 @@ Grid mazes with seeds kept out of training, 200 per row, 1,400 in total
 
 The lookup table returns the trained answer if the exact prompt was in the training
 data, and a random open side otherwise. It shows what memorising alone would achieve.
+
+### In Gazebo
+
+On the maze from the example above (6x6, seed 140496, start south-west, goal
+south-east) the model flew the drone to the goal in 11 moves, the shortest possible
+route, in 44 seconds, with no refused moves and no LiDAR misreadings.
+`SEED=140496 scripts/run.sh` flies it again.
 
 ### What the experiment shows
 
