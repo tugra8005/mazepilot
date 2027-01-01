@@ -1,6 +1,6 @@
 """Live decision panel: a tiny HTTP server that streams flight events to a web page.
 
-fly.py calls `panel.publish({...})`; the page at http://127.0.0.1:<port>/ listens on
+observers.PanelObserver calls `panel.publish({...})`; the page at http://127.0.0.1:<port>/ listens on
 /events (Server-Sent Events). A page opened mid-flight first receives every earlier
 event, so it can be reloaded at any time. Standard library only.
 """

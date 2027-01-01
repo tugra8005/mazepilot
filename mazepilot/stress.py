@@ -1,126 +1,55 @@
-"""Stress-test the decision model on mazes unlike its training data.
+"""Fly the decision model through every scenario in scenarios.py.
 
-Training mazes: sizes 4-10, loop density 0 / 0.1 / 0.2, start in the south-west
-corner, goal in the north-east corner, seeds 0-2999. Each condition below
-changes one or more of those. Episodes in a condition run in lockstep so each
-step is one batched forward pass.
-
-  python -m mazepilot.stress
+  python -m mazepilot.stress                                        # writes results/stress.json
+  python -m mazepilot.stress --ckpt checkpoints/other --out results/other.json
 """
 
 from __future__ import annotations
 
-import json
-import random
-import statistics
+import argparse
 import time
+from pathlib import Path
 
-from .brain import DEFAULT_CKPT, ROOT, Brain
-from .explorer import ACTIONS, Explorer, expert_policy, run_grid_episode, wall_follower_policy
-from .maze import Maze, generate
+from .brain import Brain
+from .evaluation import fly_model, fly_policy, write_report
+from .maze import Maze
+from .paths import DEFAULT_CKPT, RESULTS
+from .policies import RulePolicy, expert_policy, wall_follower_policy
+from .scenarios import SCENARIOS, scenario_mazes
 
-N = 200
-
-
-def _corners(w: int, h: int) -> list[tuple[int, int]]:
-    return [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]
-
-
-def condition_mazes(name: str) -> list[Maze]:
-    out = []
-    for i in range(N):
-        seed = 700_000 + i
-        rng = random.Random(seed)
-        w, h = rng.randint(4, 10), rng.randint(4, 10)
-        if name == "unseen_seeds_loops_0.3":
-            out.append(generate(w, h, seed, 0.3))
-        elif name == "goal_sw_start_ne":
-            out.append(generate(w, h, seed, 0.15, start=(w - 1, h - 1), goal=(0, 0)))
-        elif name == "random_corners":
-            s, g = rng.sample(_corners(w, h), 2)
-            out.append(generate(w, h, seed, 0.15, start=s, goal=g))
-        elif name == "random_cells":
-            cells = [(x, y) for x in range(w) for y in range(h)]
-            s, g = rng.sample(cells, 2)
-            out.append(generate(w, h, seed, 0.15, start=s, goal=g))
-        elif name == "big_14x14":
-            out.append(generate(14, 14, seed, 0.15))
-        else:
-            raise ValueError(name)
-    return out
+MAZES_PER_SCENARIO = 200
 
 
-def run_brain_lockstep(brain: Brain, mazes: list[Maze], mask: bool) -> dict:
-    exs = [Explorer(goal=m.goal, cell=m.start) for m in mazes]
-    steps = [0] * len(mazes)
-    hits = [0] * len(mazes)
-    limit = [4 * m.width * m.height for m in mazes]
-    done = [False] * len(mazes)
-    agree = total = 0
-    while not all(done):
-        active, obs = [], []
-        for i, (m, ex) in enumerate(zip(mazes, exs)):
-            if done[i]:
-                continue
-            o = ex.observe(m.open_dirs(ex.cell))
-            if o.at_goal or steps[i] >= limit[i]:
-                done[i] = True
-                continue
-            active.append(i)
-            obs.append(o)
-        if not active:
-            break
-        probs = brain.probs_batch(obs, mask_walls=mask)
-        for i, o, p in zip(active, obs, probs):
-            a = ACTIONS[int(p.argmax())]
-            agree += a == expert_policy(o)
-            total += 1
-            steps[i] += 1
-            if a in o.open:
-                exs[i].moved(a)
-            else:
-                hits[i] += 1
-    ok = [i for i, m in enumerate(mazes) if exs[i].cell == m.goal]
-    opt = [len(m.shortest_path()) - 1 for m in mazes]
+def compare(brain: Brain, mazes: list[Maze]) -> dict:
     return {
-        "success_rate": round(len(ok) / len(mazes), 3),
-        "moves_over_optimal": round(statistics.mean(steps[i] / opt[i] for i in ok), 3) if ok else None,
-        "wall_hits_per_episode": round(statistics.mean(hits), 3),
-        "agreement_with_expert": round(agree / max(total, 1), 4),
-        "decisions": total,
+        "brain_masked": fly_model(brain.with_mask(True), mazes),
+        "brain_unmasked": fly_model(brain.with_mask(False), mazes),
+        "expert": fly_policy(RulePolicy(expert_policy), mazes),
+        "wall_follower": fly_policy(RulePolicy(wall_follower_policy), mazes),
     }
 
 
-def run_simple(policy, mazes: list[Maze]) -> dict:
-    res = [run_grid_episode(m, policy) for m in mazes]
-    ok = [r for r in res if r.success]
-    return {
-        "success_rate": round(len(ok) / len(res), 3),
-        "moves_over_optimal": round(statistics.mean(r.steps / r.optimal for r in ok), 3) if ok else None,
-    }
+def _line(name: str, row: dict, seconds: float) -> str:
+    b, u, e, w = (row[k] for k in ("brain_masked", "brain_unmasked", "expert", "wall_follower"))
+    return (f"{name:24s} brain {b['success_rate']:.3f} (agree {b['agreement_with_expert']:.4f}, "
+            f"x{b['moves_over_optimal']})  unmasked {u['success_rate']:.3f} walls/ep {u['wall_hits_per_episode']}  "
+            f"expert {e['success_rate']:.3f} x{e['moves_over_optimal']}  "
+            f"wall-follower {w['success_rate']:.3f}  ({seconds:.0f}s)")
 
 
 def main() -> None:
-    brain = Brain(DEFAULT_CKPT)
-    report = {}
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ckpt", type=Path, default=DEFAULT_CKPT)
+    ap.add_argument("--out", type=Path, default=RESULTS / "stress.json")
+    a = ap.parse_args()
+    brain = Brain(a.ckpt)
+    report: dict = {"mazes_per_condition": MAZES_PER_SCENARIO}
     t0 = time.time()
-    for name in ("unseen_seeds_loops_0.3", "big_14x14", "goal_sw_start_ne", "random_corners", "random_cells"):
-        mazes = condition_mazes(name)
-        row = {
-            "brain_masked": run_brain_lockstep(brain, mazes, mask=True),
-            "brain_unmasked": run_brain_lockstep(brain, mazes, mask=False),
-            "expert": run_simple(expert_policy, mazes),
-            "wall_follower": run_simple(wall_follower_policy, mazes),
-        }
-        report[name] = row
-        b, u = row["brain_masked"], row["brain_unmasked"]
-        print(f"{name:24s} brain {b['success_rate']:.3f} (agree {b['agreement_with_expert']:.4f}, "
-              f"x{b['moves_over_optimal']})  unmasked {u['success_rate']:.3f} walls/ep {u['wall_hits_per_episode']}  "
-              f"expert {row['expert']['success_rate']:.3f} x{row['expert']['moves_over_optimal']}  "
-              f"wall-follower {row['wall_follower']['success_rate']:.3f}  ({time.time() - t0:.0f}s)", flush=True)
-    out = ROOT / "runs" / "stress.json"
-    out.write_text(json.dumps(report, indent=1))
-    print(f"wrote {out}")
+    for name in SCENARIOS:
+        report[name] = compare(brain, scenario_mazes(name, MAZES_PER_SCENARIO))
+        print(_line(name, report[name], time.time() - t0), flush=True)
+    write_report(report, a.out)
+    print(f"wrote {a.out}")
 
 
 if __name__ == "__main__":
