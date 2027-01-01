@@ -222,9 +222,7 @@ python -m pytest
   it). Without it gz-transport discovery picks another interface (wlan0,
   tailscale, docker bridges) and the GUI, the server and Python never find each
   other.
-- Ogre2 renders through GLX. On the development machine the
-  `/tmp/.X11-unix/X1` socket file was replaced by a dead one while Xwayland kept
-  running, so every Gazebo start failed with "Couldn't open X display".
-  `scripts/sim.sh` then falls back to `DISPLAY=/tmp/.X11-unix/X1_`, which
-  Xwayland also listens on.
+- Ogre2 renders through GLX and needs an X display. If the usual socket
+  (`/tmp/.X11-unix/X1`) does not answer, `scripts/sim.sh` uses
+  `/tmp/.X11-unix/X1_`, which Xwayland also listens on.
 - `scripts/sim.sh` renders on the NVIDIA GPU via PRIME offload (`GPU=0` uses Mesa).
